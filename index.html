@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Расписание уроков</title>
+<style>
+:root{color-scheme:light;--bg:#f3f7f6;--card:#fff;--text:#17211f;--line:#d6e2df;--acc:#0f766e;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111817;--card:#1b2423;--text:#e8f2f0;--line:#2f3f3c;--acc:#2dd4bf;--on:#111817}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.4rem}
+h2{font-size:1.1rem;color:var(--acc);margin:20px 0 8px}
+ol{margin:0;padding-left:1.6em}
+li{margin-bottom:6px}
+input{width:100%;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+nav{display:flex;gap:8px}
+button{flex:1;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}
+nav .active{background:var(--acc);color:var(--on)}
+.row{display:grid;grid-template-columns:1fr 1.4fr;gap:6px;margin-bottom:6px}
+[hidden]{display:none!important}
+#rows button{display:block;width:100%;text-align:left;margin-bottom:8px;overflow-wrap:anywhere}
+#big{font-size:4rem;text-align:center}
+#scale{width:100%;padding:0;border:0;accent-color:var(--acc);height:40px}
+#ticks{display:flex;justify-content:space-between;padding:0 4px}
+#ticks span{width:1.4em;text-align:center}
+#ok{width:100%;background:var(--acc);color:var(--on)}
+#marks{display:flex;flex-wrap:wrap;gap:6px}
+#marks button{flex:none;min-width:44px}
+</style>
+</head>
+<body>
+<main>
+<h1>Расписание уроков</h1>
+<nav><button id="b1" class="active">Расписание</button><button id="b2">Оценки</button></nav>
+<div id="list"></div>
+<section id="grades" hidden>
+<div id="subjects">
+<h2>Предметы</h2>
+<div id="rows"></div>
+<div class="row"><input id="new" placeholder="Новый предмет"><button id="more">Добавить</button></div>
+</div>
+<div id="page" hidden>
+<p><button id="back">← Все предметы</button></p>
+<h2 id="title"></h2>
+<div id="big">5</div>
+<input id="scale" type="range" min="1" max="10" value="5" aria-label="Оценка от 1 до 10">
+<div id="ticks"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+<p><button id="ok">ОК</button></p>
+<p id="avg"></p>
+<div id="marks"></div>
+<p>Нажмите на оценку, чтобы удалить её.</p>
+</div>
+</section>
+</main>
+<script>
+let data={};
+try{data=JSON.parse(localStorage.getItem('week'))||data}catch(e){}
+['Понедельник','Вторник','Среда','Четверг','Пятница'].forEach((day,d)=>{
+  const h=document.createElement('h2');h.textContent=day;
+  const o=document.createElement('ol');
+  for(let i=0;i<7;i++){
+    const li=document.createElement('li'),f=document.createElement('input'),k=d+'-'+i;
+    f.value=data[k]||'';f.placeholder='Предмет';
+    f.oninput=()=>{data[k]=f.value;try{localStorage.setItem('week',JSON.stringify(data))}catch(e){}};
+    li.append(f);o.append(li);
+  }
+  document.getElementById('list').append(h,o);
+});
+
+const $=id=>document.getElementById(id);
+let grades=[];
+try{grades=JSON.parse(localStorage.getItem('grades'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('grades',JSON.stringify(grades))}catch(e){}};
+let cur=null;
+function button(text,fn,box){
+  const b=document.createElement('button');b.textContent=text;b.onclick=fn;$(box).append(b);
+}
+function subjects(){
+  $('rows').textContent='';
+  grades.forEach(g=>button(g[0]+(g[1].length?' · '+g[1].join(', '):'')+' →',()=>{cur=g;$('scale').value=5;$('big').textContent=5;page()},'rows'));
+}
+function page(){
+  $('subjects').hidden=!!cur;$('page').hidden=!cur;
+  if(!cur){subjects();return}
+  $('title').textContent=cur[0];$('marks').textContent='';
+  cur[1].forEach((m,i)=>button(m,()=>{cur[1].splice(i,1);save();page()},'marks'));
+  $('avg').textContent=cur[1].length?'Средний балл: '+(cur[1].reduce((x,y)=>x+y,0)/cur[1].length).toFixed(1).replace('.',','):'Оценок пока нет.';
+}
+$('scale').oninput=()=>$('big').textContent=$('scale').value;
+$('ok').onclick=()=>{cur[1].push(Number($('scale').value));save();page()};
+$('back').onclick=()=>{cur=null;page()};
+$('more').onclick=()=>{
+  const n=$('new').value.trim();if(!n)return;
+  grades.push([n,[]]);$('new').value='';save();subjects();
+};
+function tab(second){
+  $('list').hidden=second;$('grades').hidden=!second;
+  $('b1').classList.toggle('active',!second);$('b2').classList.toggle('active',second);
+  cur=null;page();
+}
+$('b1').onclick=()=>tab(false);
+$('b2').onclick=()=>tab(true);
+page();
+</script>
+</body>
+</html>
